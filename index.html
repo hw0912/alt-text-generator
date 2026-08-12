@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alt Text 생성기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F7F8FA;
+    --ink: #10141C;
+    --ink-soft: #4A5264;
+    --line: #D9DEE8;
+    --cobalt: #1F3FC4;
+    --cobalt-dark: #16309B;
+    --focus-yellow: #FFD338;
+    --card: #FFFFFF;
+    --ok: #0E7A4B;
+    --warn: #B45309;
+    --err: #B3261E;
+    --radius: 10px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { font-size: 16px; }
+  body {
+    font-family: 'IBM Plex Sans KR', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus-yellow);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  header { margin-bottom: 36px; }
+  .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    color: var(--cobalt);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+  h1 .alt-mark {
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500;
+    font-size: 0.85em;
+    background: var(--ink);
+    color: var(--focus-yellow);
+    padding: 2px 10px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .lede { margin-top: 12px; color: var(--ink-soft); font-size: 0.95rem; }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .panel + .panel { margin-top: 20px; }
+
+  /* dropzone */
+  .dropzone {
+    border: 2px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: var(--card);
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--cobalt); background: #F2F5FF; }
+  .dropzone .dz-icon { width: 44px; height: 44px; margin: 0 auto 12px; display: block; }
+  .dropzone p { color: var(--ink-soft); font-size: 0.95rem; }
+  .dropzone p strong { color: var(--cobalt); font-weight: 600; }
+  .dropzone .dz-hint {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    margin-top: 8px;
+    color: #8A93A6;
+  }
+  #fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+  /* options bar */
+  #optionsPanel { display: none; }
+  .options-row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; }
+  .opt-group { min-width: 160px; }
+  .opt-group.grow { flex: 1; min-width: 240px; }
+  .opt-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    display: block;
+    margin-bottom: 8px;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    border: none; background: var(--card);
+    padding: 8px 16px; font-size: 0.875rem;
+    cursor: pointer; color: var(--ink-soft);
+    font-family: inherit;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; font-weight: 600; }
+
+  input#contextInput, input#apiKeyInput {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 0.875rem;
+    color: var(--ink);
+    background: #FCFDFE;
+  }
+  input#apiKeyInput { font-family: 'IBM Plex Mono', monospace; }
+  input#contextInput::placeholder, input#apiKeyInput::placeholder { color: #9AA2B4; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: none; border-radius: 8px;
+    padding: 12px 22px;
+    font-size: 0.95rem; font-weight: 600;
+    cursor: pointer; transition: background .15s;
+    font-family: inherit;
+  }
+  .btn-primary { background: var(--cobalt); color: #fff; }
+  .btn-primary:hover { background: var(--cobalt-dark); }
+  .btn-primary:disabled { background: #A9B4D6; cursor: not-allowed; }
+  .btn-ghost { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); padding: 11px 18px; }
+  .btn-ghost:hover { border-color: var(--ink-soft); color: var(--ink); }
+  .btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sm { padding: 7px 14px; font-size: 0.8rem; border-radius: 6px; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; align-items: center; }
+
+  #globalStatus { font-size: 0.875rem; color: var(--cobalt); display: none; align-items: center; gap: 8px; }
+  #globalStatus.on { display: inline-flex; }
+
+  /* item cards */
+  #itemList { margin-top: 20px; display: none; }
+  .item-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .item-card + .item-card { margin-top: 12px; }
+  .thumb {
+    flex: 0 0 110px;
+    width: 110px; height: 110px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    object-fit: cover;
+    display: block;
+    background: #EDEFF4;
+  }
+  .item-body { flex: 1; min-width: 0; }
+  .item-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .item-name {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    word-break: break-all;
+  }
+  .item-status { font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+  .item-status.waiting { color: #8A93A6; }
+  .item-status.loading { color: var(--cobalt); }
+  .item-status.done.in-range { color: var(--ok); }
+  .item-status.done.out-range { color: var(--warn); }
+  .item-status.error { color: var(--err); }
+
+  .item-result {
+    width: 100%;
+    margin-top: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    resize: vertical;
+    min-height: 84px;
+    color: var(--ink);
+    background: #FCFDFE;
+    display: none;
+  }
+  .item-actions { display: none; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .item-actions.on, .item-result.on { display: flex; }
+  .item-result.on { display: block; }
+
+  .placeholder-bar {
+    margin-top: 12px;
+    height: 10px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #EDEFF4 25%, #E1E5EE 50%, #EDEFF4 75%);
+    background-size: 200% 100%;
+  }
+  .placeholder-bar.animate { animation: shimmer 1.4s infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .placeholder-bar.animate { animation: none; }
+    .spinner { animation-duration: 2s; }
+  }
+
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid #C6D0F0;
+    border-top-color: var(--cobalt);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #globalError { color: var(--err); font-size: 0.875rem; margin-top: 12px; display: none; }
+
+  /* bulk actions */
+  #bulkPanel { display: none; }
+  .bulk-title { font-weight: 700; margin-bottom: 4px; }
+  .bulk-desc { font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 14px; }
+
+  footer { margin-top: 48px; font-size: 0.78rem; color: #8A93A6; text-align: center; }
+  footer .credit {
+    display: block;
+    margin-top: 14px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: #B3BAC9;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 560px) {
+    .item-card { flex-direction: column; }
+    .thumb { width: 100%; height: 160px; flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">D.SOL MKT Part · Internal</p>
+    <h1>이미지를 넣으면 <span class="alt-mark">Alt Text</span> 를 생성해드립니다</h1>
+    <p class="lede">JPG 또는 PNG 이미지를 여러 장 올리면 각 이미지의 대체 텍스트를 200자 내외로 한 번에 작성합니다.</p>
+  </header>
+
+  <!-- API 키 설정 -->
+  <div class="panel" id="keyPanel">
+    <div class="options-row">
+      <div class="opt-group grow">
+        <label class="opt-label" for="apiKeyInput">Anthropic API 키 <span style="font-weight:400;">(이 브라우저에만 저장되며 서버로 전송되지 않습니다)</span></label>
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." autocomplete="off">
+      </div>
+      <div class="opt-group" style="min-width:auto;">
+        <button class="btn btn-primary" id="saveKeyBtn">키 저장</button>
+      </div>
+    </div>
+    <p id="keyStatus" style="font-size:0.8rem; color:var(--ink-soft); margin-top:10px;"></p>
+  </div>
+
+  <!-- 업로드 -->
+  <div class="panel" id="uploadPanel">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="이미지 업로드: 클릭하거나 파일을 끌어다 놓으세요 (여러 장 가능)">
+      <svg class="dz-icon" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+        <rect x="8" y="12" width="32" height="24" rx="4" stroke="#1F3FC4" stroke-width="2"/>
+        <rect x="4" y="8" width="32" height="24" rx="4" stroke="#1F3FC4" stroke-width="2" fill="#F7F8FA"/>
+        <circle cx="14" cy="17" r="3" stroke="#1F3FC4" stroke-width="2"/>
+        <path d="M8 28l8-8 6 6 5-5 7 7" stroke="#1F3FC4" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <p><strong>클릭해서 이미지 선택</strong> 또는 여기로 끌어다 놓기</p>
+      <p class="dz-hint">JPG · PNG · 여러 장 선택 가능 · 장당 최대 5MB · 최대 20장</p>
+    </div>
+    <input type="file" id="fileInput" accept="image/jpeg,image/png" multiple aria-hidden="true">
+  </div>
+
+  <!-- 옵션 -->
+  <div class="panel" id="optionsPanel">
+    <div class="options-row">
+      <div class="opt-group">
+        <span class="opt-label" id="langLabel">출력 언어</span>
+        <div class="seg" role="group" aria-labelledby="langLabel">
+          <button type="button" data-lang="en" aria-pressed="true">English</button>
+          <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
+        </div>
+      </div>
+      <div class="opt-group grow">
+        <label class="opt-label" for="contextInput">이미지가 쓰이는 맥락 (선택 · 전체 공통 적용)</label>
+        <input id="contextInput" placeholder="예: 신제품 소개 페이지 / 블로그 본문 삽입 이미지">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="generateAllBtn">전체 Alt Text 생성</button>
+      <button class="btn btn-ghost" id="addMoreBtn">이미지 추가</button>
+      <button class="btn btn-ghost" id="resetBtn">전체 초기화</button>
+      <span id="globalStatus" role="status" aria-live="polite"><span class="spinner" aria-hidden="true"></span><span id="globalStatusText"></span></span>
+    </div>
+    <p id="globalError" role="alert"></p>
+  </div>
+
+  <!-- 이미지 목록 -->
+  <div id="itemList" aria-live="polite"></div>
+
+  <!-- 전체 복사 -->
+  <div class="panel" id="bulkPanel">
+    <p class="bulk-title">전체 결과 내보내기</p>
+    <p class="bulk-desc">완료된 모든 이미지의 결과를 한 번에 복사합니다.</p>
+    <div class="btn-row" style="margin-top:0;">
+      <button class="btn btn-ghost" id="copyAllTextBtn">파일명 + 텍스트 복사</button>
+      <button class="btn btn-ghost" id="copyAllHtmlBtn">HTML 태그 목록 복사</button>
+    </div>
+  </div>
+
+  <footer>이미지는 대체 텍스트 생성 목적으로만 분석되며 별도로 저장되지 않습니다.<br>생성된 대체 텍스트는 반드시 법무검토를 진행할 것을 권장합니다.
+    <span class="credit">© 2026 HYEWON</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  const MAX_SIZE = 5 * 1024 * 1024;
+  const MAX_FILES = 20;
+  const CONCURRENCY = 3;
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const optionsPanel = document.getElementById('optionsPanel');
+  const itemList = document.getElementById('itemList');
+  const bulkPanel = document.getElementById('bulkPanel');
+  const generateAllBtn = document.getElementById('generateAllBtn');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const globalStatus = document.getElementById('globalStatus');
+  const globalStatusText = document.getElementById('globalStatusText');
+  const globalError = document.getElementById('globalError');
+  const contextInput = document.getElementById('contextInput');
+  const copyAllTextBtn = document.getElementById('copyAllTextBtn');
+  const copyAllHtmlBtn = document.getElementById('copyAllHtmlBtn');
+  const langButtons = document.querySelectorAll('.seg button');
+
+  let items = []; // { id, file, base64, mediaType, text, status: waiting|loading|done|error, el:{} }
+  let nextId = 1;
+  let currentLang = 'en';
+  let generating = false;
+
+  // ── API 키 관리 ──
+  const keyPanel = document.getElementById('keyPanel');
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const saveKeyBtn = document.getElementById('saveKeyBtn');
+  const keyStatus = document.getElementById('keyStatus');
+  let apiKey = '';
+
+  function loadKey() {
+    try { apiKey = localStorage.getItem('anthropic_api_key') || ''; } catch (e) { apiKey = ''; }
+    if (apiKey) {
+      apiKeyInput.value = apiKey;
+      keyStatus.textContent = '키가 저장되어 있습니다. 변경하려면 새 키를 입력 후 다시 저장하세요.';
+    } else {
+      keyStatus.textContent = 'Alt Text 생성을 위해 API 키를 먼저 저장해주세요. 키는 console.anthropic.com에서 발급받을 수 있습니다.';
+    }
+  }
+  saveKeyBtn.addEventListener('click', function () {
+    const v = apiKeyInput.value.trim();
+    if (!v) { keyStatus.textContent = '키를 입력해주세요.'; return; }
+    apiKey = v;
+    try { localStorage.setItem('anthropic_api_key', v); } catch (e) {}
+    keyStatus.textContent = '저장 완료 ✓ 이제 이미지를 올려 생성할 수 있습니다.';
+  });
+  loadKey();
+
+  // ── 언어 선택 ──
+  langButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      langButtons.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      currentLang = btn.dataset.lang;
+    });
+  });
+
+  // ── 업로드 처리 ──
+  dropzone.addEventListener('click', function () { fileInput.click(); });
+  dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+  });
+  addMoreBtn.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function (e) {
+    if (e.target.files) addFiles(Array.from(e.target.files));
+    fileInput.value = '';
+  });
+  ['dragover', 'dragenter'].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add('dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.remove('dragover'); });
+  });
+  dropzone.addEventListener('drop', function (e) {
+    if (e.dataTransfer.files) addFiles(Array.from(e.dataTransfer.files));
+  });
+
+  function addFiles(files) {
+    clearError();
+    const errors = [];
+    for (const file of files) {
+      if (items.length >= MAX_FILES) { errors.push('최대 ' + MAX_FILES + '장까지만 올릴 수 있어요. 나머지는 제외했습니다.'); break; }
+      if (!['image/jpeg', 'image/png'].includes(file.type)) { errors.push(file.name + ': JPG/PNG만 가능'); continue; }
+      if (file.size > MAX_SIZE) { errors.push(file.name + ': 5MB 초과'); continue; }
+      createItem(file);
+    }
+    if (errors.length) showError(errors.join(' · '));
+    refreshLayout();
+  }
+
+  function createItem(file) {
+    const item = { id: nextId++, file: file, base64: null, mediaType: file.type, text: '', status: 'waiting', el: {} };
+    items.push(item);
+
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML =
+      '<img class="thumb" alt="' + escapeAttr(file.name) + ' 미리보기">' +
+      '<div class="item-body">' +
+        '<div class="item-head">' +
+          '<span class="item-name"></span>' +
+          '<span class="item-status waiting">대기 중</span>' +
+        '</div>' +
+        '<div class="placeholder-bar"></div>' +
+        '<textarea class="item-result" aria-label="생성된 Alt Text (수정 가능)"></textarea>' +
+        '<div class="item-actions">' +
+          '<button class="btn btn-ghost btn-sm act-copy">텍스트 복사</button>' +
+          '<button class="btn btn-ghost btn-sm act-copy-html">HTML 태그 복사</button>' +
+          '<button class="btn btn-ghost btn-sm act-regen">다시 생성</button>' +
+          '<button class="btn btn-ghost btn-sm act-remove">삭제</button>' +
+        '</div>' +
+      '</div>';
+
+    item.el.card = card;
+    item.el.thumb = card.querySelector('.thumb');
+    item.el.name = card.querySelector('.item-name');
+    item.el.status = card.querySelector('.item-status');
+    item.el.bar = card.querySelector('.placeholder-bar');
+    item.el.result = card.querySelector('.item-result');
+    item.el.actions = card.querySelector('.item-actions');
+
+    item.el.name.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+
+    const reader = new FileReader();
+    reader.onload = function () {
+      item.base64 = String(reader.result).split(',')[1];
+      item.el.thumb.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+
+    item.el.result.addEventListener('input', function () {
+      item.text = item.el.result.value;
+      updateItemCount(item);
+    });
+    card.querySelector('.act-copy').addEventListener('click', function (e) {
+      copyText(item.text, e.target, '텍스트 복사');
+    });
+    card.querySelector('.act-copy-html').addEventListener('click', function (e) {
+      copyText(buildImgTag(item), e.target, 'HTML 태그 복사');
+    });
+    card.querySelector('.act-regen').addEventListener('click', function () {
+      if (!generating) runQueue([item]);
+    });
+    card.querySelector('.act-remove').addEventListener('click', function () {
+      items = items.filter(function (it) { return it.id !== item.id; });
+      card.remove();
+      refreshLayout();
+    });
+
+    itemList.appendChild(card);
+  }
+
+  function refreshLayout() {
+    const has = items.length > 0;
+    optionsPanel.style.display = has ? 'block' : 'none';
+    itemList.style.display = has ? 'block' : 'none';
+    uploadPanelVisible(!has);
+    bulkPanel.style.display = items.some(function (i) { return i.status === 'done'; }) ? 'block' : 'none';
+  }
+  function uploadPanelVisible(show) {
+    document.getElementById('uploadPanel').style.display = show ? 'block' : 'none';
+  }
+
+  resetBtn.addEventListener('click', function () {
+    if (generating) return;
+    items = [];
+    itemList.innerHTML = '';
+    clearError();
+    refreshLayout();
+  });
+
+  // ── 생성 (동시 3개 제한 큐) ──
+  generateAllBtn.addEventListener('click', function () {
+    if (!apiKey) {
+      showError('먼저 상단에 Anthropic API 키를 입력하고 저장해주세요.');
+      keyPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const targets = items.filter(function (i) { return i.status !== 'loading'; });
+    if (targets.length) runQueue(targets);
+  });
+
+  async function runQueue(targets) {
+    generating = true;
+    clearError();
+    generateAllBtn.disabled = true;
+    resetBtn.disabled = true;
+    let done = 0;
+    const total = targets.length;
+    setGlobalStatus('생성 중… 0/' + total);
+
+    targets.forEach(function (it) { setItemStatus(it, 'loading'); });
+
+    const queue = targets.slice();
+    const workers = [];
+    for (let i = 0; i < Math.min(CONCURRENCY, queue.length); i++) {
+      workers.push((async function work() {
+        while (queue.length) {
+          const item = queue.shift();
+          await generateOne(item);
+          done++;
+          setGlobalStatus('생성 중… ' + done + '/' + total);
+        }
+      })());
+    }
+    await Promise.all(workers);
+
+    generating = false;
+    generateAllBtn.disabled = false;
+    resetBtn.disabled = false;
+    hideGlobalStatus();
+    const failed = targets.filter(function (i) { return i.status === 'error'; }).length;
+    if (failed) showError(failed + '장의 생성에 실패했어요. 해당 카드의 "다시 생성"으로 재시도해 주세요.');
+    refreshLayout();
+  }
+
+  async function generateOne(item) {
+    // base64 준비 대기
+    for (let t = 0; t < 50 && !item.base64; t++) {
+      await new Promise(function (r) { setTimeout(r, 100); });
+    }
+    if (!item.base64) { setItemStatus(item, 'error'); return; }
+
+    try {
+      const context = contextInput.value.trim();
+      const contextLine = context ? '이미지 사용 맥락: ' + context : '';
+
+      const priorityDirective = currentLang === 'en'
+        ? "이 이미지에 대한 Image Alt Text를 영문 200자로 작성해줘. 단 'image', 'graphic', 'picture' 등의 단어 사용은 지양해주고, 필요한 경우 그 의미에 맞게 다른 단어로 대체해서 작성해줘. 이미지 내 글자가 있는 경우 반드시 그 글자도 포함하여 설명해야 해."
+        : "이 이미지에 대한 Image Alt Text를 한국어 200자 내외로 작성해줘. 단 '이미지', '사진', '그림', '그래픽' 등의 단어 사용은 지양해주고, 필요한 경우 그 의미에 맞게 다른 단어로 대체해서 작성해줘. 이미지 내 글자가 있는 경우 반드시 그 글자도 포함하여 설명해야 해.";
+
+      const prompt = [
+        '[최우선 지침 — 아래 내용을 다른 어떤 규칙보다 반드시 우선하여 따를 것]',
+        priorityDirective,
+        '',
+        '[보조 규칙]',
+        '- 당신은 웹 접근성 전문가로서, 스크린 리더 사용자가 이미지의 핵심 정보와 목적을 이해할 수 있도록 구체적으로 묘사할 것',
+        '- 불필요한 서두 없이 바로 내용부터 시작할 것',
+        '- 장식적 수사 없이 사실 위주로 쓸 것',
+        contextLine,
+        '',
+        '다른 설명이나 따옴표 없이 alt text 문장만 출력하세요.'
+      ].filter(Boolean).join('\n');
+
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: item.mediaType, data: item.base64 } },
+              { type: 'text', text: prompt }
+            ]
+          }]
+        })
+      });
+      if (!response.ok) throw new Error('API ' + response.status);
+      const data = await response.json();
+      const text = (data.content || [])
+        .filter(function (b) { return b.type === 'text'; })
+        .map(function (b) { return b.text; })
+        .join('\n').trim()
+        .replace(/^["'「]+|["'」]+$/g, '');
+      if (!text) throw new Error('빈 응답');
+
+      item.text = text;
+      item.el.result.value = text;
+      setItemStatus(item, 'done');
+      updateItemCount(item);
+    } catch (err) {
+      console.error(err);
+      setItemStatus(item, 'error');
+    }
+  }
+
+  function setItemStatus(item, status) {
+    item.status = status;
+    const s = item.el.status;
+    s.className = 'item-status ' + status;
+    if (status === 'waiting') s.textContent = '대기 중';
+    if (status === 'loading') {
+      s.textContent = '생성 중…';
+      item.el.bar.style.display = 'block';
+      item.el.bar.classList.add('animate');
+      item.el.result.classList.remove('on');
+      item.el.actions.classList.remove('on');
+    }
+    if (status === 'done') {
+      item.el.bar.style.display = 'none';
+      item.el.bar.classList.remove('animate');
+      item.el.result.classList.add('on');
+      item.el.actions.classList.add('on');
+    }
+    if (status === 'error') {
+      s.textContent = '실패 — 다시 생성 필요';
+      item.el.bar.style.display = 'none';
+      item.el.bar.classList.remove('animate');
+      item.el.actions.classList.add('on');
+    }
+  }
+
+  function updateItemCount(item) {
+    if (item.status !== 'done') return;
+    const len = item.text.length;
+    const inRange = len >= 180 && len <= 240;
+    item.el.status.className = 'item-status done ' + (inRange ? 'in-range' : 'out-range');
+    item.el.status.textContent = len + '자' + (inRange ? ' ✓' : ' (목표 180–240자)');
+  }
+
+  // ── 복사 ──
+  function buildImgTag(item) {
+    return '<img src="' + item.file.name + '" alt="' + item.text.replace(/"/g, '&quot;') + '">';
+  }
+  copyAllTextBtn.addEventListener('click', function (e) {
+    const lines = items.filter(function (i) { return i.status === 'done' && i.text; })
+      .map(function (i) { return i.file.name + '\t' + i.text; });
+    copyText(lines.join('\n'), e.target, '파일명 + 텍스트 복사');
+  });
+  copyAllHtmlBtn.addEventListener('click', function (e) {
+    const lines = items.filter(function (i) { return i.status === 'done' && i.text; })
+      .map(buildImgTag);
+    copyText(lines.join('\n'), e.target, 'HTML 태그 목록 복사');
+  });
+
+  function copyText(text, btn, originalLabel) {
+    if (!text) return;
+
+    function onSuccess() {
+      btn.textContent = '복사 완료 ✓';
+      setTimeout(function () { btn.textContent = originalLabel; }, 1600);
+    }
+    function fallbackCopy() {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) onSuccess();
+        else showError('복사에 실패했어요. 텍스트를 직접 선택해 복사해 주세요.');
+      } catch (e) {
+        showError('복사에 실패했어요. 텍스트를 직접 선택해 복사해 주세요.');
+      }
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onSuccess).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  // ── 상태 ──
+  function setGlobalStatus(msg) {
+    globalStatus.classList.add('on');
+    globalStatusText.textContent = msg;
+  }
+  function hideGlobalStatus() { globalStatus.classList.remove('on'); }
+  function showError(msg) { globalError.textContent = msg; globalError.style.display = 'block'; }
+  function clearError() { globalError.textContent = ''; globalError.style.display = 'none'; }
+  function escapeAttr(s) { return s.replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+})();
+</script>
+</body>
+</html>
